@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator Cicilan Kredit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --green: #00c896;
+      --green-dark: #00a87e;
+      --navy: #0f1e36;
+      --navy-light: #162843;
+      --slate: #1e3a5f;
+      --text-primary: #f0f6ff;
+      --text-muted: #7fa8cc;
+      --border: rgba(100,160,220,0.15);
+      --card-bg: rgba(22,40,67,0.9);
+      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--navy);
+      color: var(--text-primary);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 80% 60% at 50% -10%, rgba(0,200,150,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 40% at 90% 90%, rgba(0,100,200,0.06) 0%, transparent 50%);
+    }
+
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Glassmorphism cards */
+    .glass {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Inputs */
+    .field-input {
+      background: rgba(15,30,54,0.8);
+      border: 1.5px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 10px;
+      padding: 10px 14px;
+      width: 100%;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 15px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+    .field-input:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(0,200,150,0.15);
+    }
+    .field-input::placeholder { color: var(--text-muted); }
+
+    /* Buttons */
+    .btn-primary {
+      background: linear-gradient(135deg, var(--green), var(--green-dark));
+      color: #fff;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 28px;
+      cursor: pointer;
+      font-size: 16px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+      box-shadow: 0 4px 20px rgba(0,200,150,0.3);
+      letter-spacing: 0.01em;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(0,200,150,0.45); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: var(--text-primary);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 18px;
+      cursor: pointer;
+      font-size: 14px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 600;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); border-color: var(--green); transform: translateY(-1px); }
+
+    .btn-wa {
+      background: linear-gradient(135deg, #25d366, #128c7e);
+      color: #fff;
+    }
+
+    /* Summary highlight card */
+    .highlight-card {
+      background: linear-gradient(135deg, rgba(0,200,150,0.12), rgba(0,200,150,0.04));
+      border: 1.5px solid rgba(0,200,150,0.3);
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .highlight-card::before {
+      content: '';
+      position: absolute;
+      top: -40%;
+      left: -40%;
+      width: 180%;
+      height: 180%;
+      background: radial-gradient(circle, rgba(0,200,150,0.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* Table */
+    .result-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .result-table th {
+      background: rgba(0,200,150,0.1);
+      color: var(--green);
+      font-weight: 700;
+      padding: 10px 12px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .result-table th:first-child { text-align: center; }
+    .result-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(100,160,220,0.07);
+      text-align: right;
+      color: var(--text-primary);
+    }
+    .result-table td:first-child { text-align: center; color: var(--text-muted); font-weight: 600; }
+    .result-table tr:hover td { background: rgba(0,200,150,0.04); }
+    .result-table tr:last-child td { border-bottom: none; color: var(--green); font-weight: 700; }
+    .result-table tfoot td { border-bottom: none; color: var(--green); font-weight: 700; border-top: 1.5px solid rgba(0,200,150,0.25); }
+
+    /* Tier row */
+    .tier-row {
+      background: rgba(15,30,54,0.6);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* Template buttons */
+    .template-btn {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .template-btn:hover { background: rgba(0,200,150,0.1); border-color: var(--green); color: var(--green); }
+
+    /* Radio */
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      transition: all 0.2s;
+      flex: 1;
+      justify-content: center;
+    }
+    .radio-option:has(input:checked) {
+      border-color: var(--green);
+      background: rgba(0,200,150,0.08);
+      color: var(--green);
+    }
+    .radio-option input { accent-color: var(--green); }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--green);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 14px;
+      z-index: 9999;
+      transition: transform 0.3s cubic-bezier(0.175,0.885,0.32,1.275);
+      white-space: nowrap;
+      box-shadow: 0 4px 20px rgba(0,200,150,0.5);
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Error */
+    .error-box {
+      background: rgba(220,50,50,0.12);
+      border: 1px solid rgba(220,50,50,0.3);
+      color: #ff8080;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Badge */
+    .badge {
+      display: inline-block;
+      background: rgba(0,200,150,0.12);
+      color: var(--green);
+      border: 1px solid rgba(0,200,150,0.25);
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100,160,220,0.2); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--green); }
+
+    /* Animations */
+    @keyframes fadeInUp {
+      from { opacity:0; transform:translateY(20px); }
+      to { opacity:1; transform:translateY(0); }
+    }
+    .fade-in { animation: fadeInUp 0.4s ease forwards; }
+
+    /* Pulse dot */
+    .pulse-dot {
+      width: 8px; height: 8px;
+      background: var(--green);
+      border-radius: 50%;
+      display: inline-block;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(0,200,150,0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(0,200,150,0); }
+    }
+
+    label { font-size: 13px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px; letter-spacing: 0.03em; text-transform: uppercase; }
+
+    select.field-input option { background: #162843; }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .result-table { font-size: 11px; }
+      .result-table th, .result-table td { padding: 7px 8px; }
+      .btn-primary { font-size: 15px; }
+    }
+
+    /* Pagination */
+    .page-btn {
+      min-width: 32px; height: 32px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text-muted);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      padding: 0 8px;
+    }
+    .page-btn:hover { background: rgba(0,200,150,0.1); border-color: var(--green); color: var(--green); }
+    .page-btn.active { background: var(--green); border-color: var(--green); color: #fff; box-shadow: 0 2px 10px rgba(0,200,150,0.35); }
+    .page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .page-btn.ellipsis { cursor: default; border-color: transparent; background: transparent; }
+    .page-btn.ellipsis:hover { background: transparent; border-color: transparent; color: var(--text-muted); }
+  </style>
+</head>
+<body class="p-4 md:p-8">
+
+<!-- Toast -->
+<div id="toast">✓ Tersalin!</div>
+
+<!-- Header -->
+<div class="max-w-5xl mx-auto mb-8">
+  <div class="flex items-center justify-between flex-wrap gap-4">
+    <div>
+      <div class="flex items-center gap-3 mb-1">
+        <span class="pulse-dot"></span>
+        <span class="badge">Cepat & Akurat</span>
+      </div>
+      <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+        Kalkulator Cicilan <span style="color:var(--green)">Kredit</span> <span style="color:var(--text-muted)">V.0.0.1</span>
+      </h1>
+      <p class="text-sm mt-1" style="color:var(--text-muted)">Simulasi angsuran cepat & akurat untuk tim sales</p>
+    </div>
+    <div class="flex gap-2 flex-wrap">
+      <button class="template-btn" onclick="loadTemplate('motor')">🏍️ Motor</button>
+      <button class="template-btn" onclick="loadTemplate('elektronik')">📱 Elektronik</button>
+      <button class="template-btn" onclick="loadTemplate('mobil')">🚗 Mobil</button>
+      <button class="template-btn" onclick="loadTemplate('kpr')">🏠 KPR</button>
+    </div>
+  </div>
+</div>
+
+<div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <!-- INPUT FORM -->
+  <div class="glass p-6 h-fit">
+    <div class="section-title">Input Pinjaman</div>
+
+    <div class="space-y-5">
+      <!-- Harga -->
+      <div>
+        <label for="harga">Harga / Total Pinjaman (Rp)</label>
+        <input type="text" id="harga" class="field-input" placeholder="cth: 15.000.000" oninput="formatCurrency(this)" />
+      </div>
+
+      <!-- DP -->
+      <div>
+        <label for="dp">Uang Muka / DP (Rp)</label>
+        <input type="text" id="dp" class="field-input" placeholder="cth: 3.000.000" oninput="formatCurrency(this)" />
+        <div id="dp-pct" class="text-xs mt-1" style="color:var(--text-muted)"></div>
+      </div>
+
+      <!-- Pokok info -->
+      <div id="pokok-display" class="hidden">
+        <div class="flex justify-between items-center p-3 rounded-lg" style="background:rgba(0,200,150,0.07);border:1px solid rgba(0,200,150,0.15)">
+          <span class="text-sm" style="color:var(--text-muted)">Pokok Pinjaman</span>
+          <span class="font-bold mono" style="color:var(--green)" id="pokok-val">—</span>
+        </div>
+      </div>
+
+      <!-- Tenor -->
+      <div>
+        <label for="tenor">Tenor (Bulan)</label>
+        <select id="tenor" class="field-input" onchange="onTenorChange()">
+          <option value="">Pilih tenor</option>
+          <option value="3">3 Bulan</option>
+          <option value="6">6 Bulan</option>
+          <option value="9">9 Bulan</option>
+          <option value="12">12 Bulan</option>
+          <option value="18">18 Bulan</option>
+          <option value="24">24 Bulan</option>
+          <option value="36">36 Bulan</option>
+          <option value="48">48 Bulan</option>
+          <option value="60">60 Bulan</option>
+          <option value="custom">Input Tenor</option>
+        </select>
+        <input type="number" id="tenor-custom" class="field-input mt-2 hidden" placeholder="Masukkan tenor bulan" min="1" max="360" />
+      </div>
+
+      <!-- Interest Type: Level 1 — Flat vs Berjenjang -->
+      <div>
+        <label>Jenis Bunga</label>
+        <div class="flex gap-3">
+          <label class="radio-option" style="flex:1">
+            <input type="radio" name="baseType" value="flat" checked onchange="onBaseTypeChange()" />
+            <div>
+              <div class="font-bold text-sm">Flat</div>
+              <div style="font-size:10px;color:var(--text-muted);font-weight:400">Bunga kredit yang besarnya tetap</div>
+            </div>
+          </label>
+          <label class="radio-option" style="flex:1">
+            <input type="radio" name="baseType" value="tiered" onchange="onBaseTypeChange()" />
+            <div>
+              <div class="font-bold text-sm">Berjenjang</div>
+              <div style="font-size:10px;color:var(--text-muted);font-weight:400">Bunga Kredit bertahap</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Interest Type: Level 2 — Biasa vs Anuitas -->
+      <div>
+        <label>Metode Perhitungan</label>
+        <div class="flex gap-3">
+          <label class="radio-option" style="flex:1">
+            <input type="radio" name="calcMethod" value="biasa" checked onchange="onCalcMethodChange()" />
+            <div>
+              <div class="font-bold text-sm">Biasa</div>
+              <div style="font-size:10px;color:var(--text-muted);font-weight:400">Bunga dari pokok awal</div>
+            </div>
+          </label>
+          <label class="radio-option" style="flex:1">
+            <input type="radio" name="calcMethod" value="anuitas" onchange="onCalcMethodChange()" />
+            <div>
+              <div class="font-bold text-sm">Anuitas</div>
+              <div style="font-size:10px;color:var(--text-muted);font-weight:400">Bunga dari sisa pokok</div>
+            </div>
+          </label>
+        </div>
+        <!-- Hint box -->
+        <div class="text-xs mt-2 p-2 rounded-lg" style="background:rgba(0,200,150,0.07);color:var(--text-muted)">
+          ℹ️ <span id="hint-text">Flat Biasa: bunga tetap dari pokok awal, cicilan sama tiap bulan. Umum untuk kredit motor & barang.</span>
+        </div>
+      </div>
+
+      <!-- FLAT Rate (tampil untuk Flat & Berjenjang jika butuh rate tunggal) -->
+      <div id="flat-section">
+        <label for="rate">Suku Bunga (% per tahun)</label>
+        <input type="number" id="rate" class="field-input" placeholder="cth: 12" step="0.01" min="0" />
+      </div>
+
+      <!-- TIERED Rates -->
+      <div id="tiered-section" class="hidden">
+        <label>Tabel Bunga per Periode (% per tahun)</label>
+        <div id="tier-list" class="space-y-2"></div>
+        <button onclick="addTier()" class="btn-secondary w-full mt-2 text-sm">+ Tambah Periode</button>
+        <p class="text-xs mt-2" style="color:var(--text-muted)">Contoh: Bulan 1–24 bunga 5%, Bulan 25–60 bunga 8%</p>
+      </div>
+
+      <!-- Calculate -->
+      <button onclick="onCalculate()" class="btn-primary w-full flex items-center justify-center gap-2">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+        Hitung Cicilan
+      </button>
+
+      <!-- Error -->
+      <div id="error-box" class="hidden error-box"></div>
+    </div>
+  </div>
+
+  <!-- RESULT PANEL -->
+  <div id="result-panel" class="hidden fade-in">
+
+    <!-- Highlight Card -->
+    <div class="highlight-card mb-5">
+      <p class="text-sm font-semibold mb-1" style="color:var(--text-muted)">Cicilan Per Bulan</p>
+      <div class="text-4xl md:text-5xl font-extrabold mono" style="color:var(--green)" id="res-monthly">—</div>
+      <p class="text-xs mt-2" style="color:var(--text-muted)" id="res-tagline">—</p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-2 gap-3 mb-5">
+      <div class="glass p-4">
+        <div class="text-xs font-bold mb-1" style="color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase">Pokok</div>
+        <div class="mono font-bold text-lg" id="res-pokok">—</div>
+      </div>
+      <div class="glass p-4">
+        <div class="text-xs font-bold mb-1" style="color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase">Total Bunga</div>
+        <div class="mono font-bold text-lg" style="color:#f59e0b" id="res-interest">—</div>
+      </div>
+      <div class="glass p-4">
+        <div class="text-xs font-bold mb-1" style="color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase">Total Bayar</div>
+        <div class="mono font-bold text-lg" id="res-total">—</div>
+      </div>
+      <div class="glass p-4">
+        <div class="text-xs font-bold mb-1" style="color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase">Tenor</div>
+        <div class="mono font-bold text-lg" id="res-tenor">—</div>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="grid grid-cols-2 gap-3 mb-5">
+      <button onclick="shareWA()" class="btn-secondary btn-wa flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-xl">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+        WhatsApp
+      </button>
+      <button onclick="copyToClipboard()" class="btn-secondary flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-xl">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        Copy Teks
+      </button>
+      <button onclick="exportPDF()" class="btn-secondary flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-xl">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Download PDF
+      </button>
+      <button onclick="exportExcel()" class="btn-secondary flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-xl">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        Export Excel
+      </button>
+    </div>
+
+    <!-- Shareable Link -->
+    <div class="glass p-4 mb-5">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-bold mb-1" style="color:var(--text-muted)">🔗 LINK SIMULASI</div>
+          <div id="share-url" class="text-xs mono truncate" style="color:var(--green)">—</div>
+        </div>
+        <button onclick="copyShareUrl()" class="btn-secondary text-xs px-3 py-2 shrink-0">Salin</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- CHART + TABLE (full width below) -->
+<div id="below-section" class="hidden max-w-5xl mx-auto mt-6 space-y-6 fade-in">
+
+  <!-- Chart -->
+  <div class="glass p-6">
+    <div class="section-title">📈 Grafik Pembayaran</div>
+    <div style="max-height:280px;">
+      <canvas id="paymentChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Schedule Table -->
+  <div class="glass p-6">
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+      <div class="section-title mb-0 border-0 pb-0">📋 Tabel Angsuran Detail</div>
+      <div class="flex items-center gap-2">
+        <div id="table-tenor-info" class="badge"></div>
+        <div id="page-info" class="badge" style="background:rgba(100,160,220,0.1);color:var(--text-muted);border-color:rgba(100,160,220,0.2)"></div>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="result-table" id="schedule-table">
+        <thead>
+          <tr>
+            <th>Bln</th>
+            <th>Pokok</th>
+            <th>Bunga</th>
+            <th>Angsuran</th>
+            <th>Sisa</th>
+          </tr>
+        </thead>
+        <tbody id="schedule-body"></tbody>
+        <tfoot id="schedule-foot"></tfoot>
+      </table>
+    </div>
+
+    <!-- Pagination Controls -->
+    <div id="pagination" class="hidden mt-5 flex items-center justify-between flex-wrap gap-3">
+      <!-- Left: rows info -->
+      <div id="pagination-info" class="text-xs" style="color:var(--text-muted)"></div>
+
+      <!-- Center: page buttons -->
+      <div class="flex items-center gap-1" id="pagination-pages"></div>
+
+      <!-- Right: jump to page -->
+      <div class="flex items-center gap-2">
+        <span class="text-xs" style="color:var(--text-muted)">Halaman</span>
+        <input type="number" id="page-jump" min="1"
+          class="field-input text-center"
+          style="width:56px;padding:6px 8px;font-size:13px"
+          onchange="jumpToPage(this.value)" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="max-w-5xl mx-auto mt-8 text-center text-xs pb-8" style="color:var(--text-muted)">
+  Kalkulator ini hanya untuk simulasi. Angka final tergantung kebijakan lembaga pembiayaan.
+</div>
+
+<!-- Calculator core logic (inlined so it works standalone without a server) -->
+<script>
+// ===== CALCULATOR CORE =====
+function parseInput({ harga, dp, tenor, rate, interestType, tiers }) {
+  function parseMoney(val) {
+    if (typeof val === 'number') return val;
+    const s = String(val).trim();
+    const negative = s.startsWith('-');
+    const abs = negative ? s.slice(1) : s;
+    const dotParts = abs.split('.');
+    let result;
+    if (dotParts.length > 2) {
+      result = parseFloat(abs.replace(/\./g, '').replace(/,/g, '.'));
+    } else if (dotParts.length === 2 && dotParts[1].length === 3 && !/,/.test(abs)) {
+      result = parseFloat(abs.replace(/\./g, ''));
+    } else {
+      result = parseFloat(abs.replace(/[^0-9.]/g, ''));
+    }
+    return negative ? -result : result;
+  }
+  const h = parseMoney(harga);
+  const d = parseMoney(dp);
+  const t = parseInt(String(tenor), 10);
+  const r = parseFloat(String(rate));
+  if (isNaN(h) || h <= 0) throw new Error("Harga tidak valid");
+  if (isNaN(d) || d < 0) throw new Error("DP tidak valid");
+  if (d > h) throw new Error("DP tidak boleh melebihi harga");
+  if (isNaN(t) || t <= 0) throw new Error("Tenor tidak valid");
+  if (isNaN(r) || r < 0) throw new Error("Suku bunga tidak valid");
+  const pokok = h - d;
+  if (pokok <= 0) throw new Error("Pokok pinjaman harus lebih dari 0 (DP = Harga)");
+  return { harga: h, dp: d, tenor: t, rate: r, interestType, tiers, pokok };
+}
+
+function calculateFlat({ pokok, tenor, rate }) {
+  const monthlyPrincipal = pokok / tenor;
+  const totalInterest = pokok * (rate / 100) * (tenor / 12);
+  const monthlyInterest = totalInterest / tenor;
+  const monthlyInstallment = monthlyPrincipal + monthlyInterest;
+  const totalPayment = monthlyInstallment * tenor;
+  return { monthlyInstallment, monthlyPrincipal, monthlyInterest, totalInterest, totalPayment };
+}
+
+function calculateAnnuity({ pokok, tenor, rate }) {
+  const i = rate / 100 / 12; // monthly rate
+  let monthlyInstallment;
+  if (i === 0) {
+    monthlyInstallment = pokok / tenor;
+  } else {
+    monthlyInstallment = pokok * (i * Math.pow(1 + i, tenor)) / (Math.pow(1 + i, tenor) - 1);
+  }
+  let balance = pokok;
+  let totalInterest = 0;
+  const schedule = [];
+  for (let month = 1; month <= tenor; month++) {
+    const interest = balance * i;
+    let principal = monthlyInstallment - interest;
+    if (month === tenor) {
+      principal = balance;
+      const lastInstallment = principal + interest;
+      totalInterest += interest;
+      balance = 0;
+      schedule.push({ month, principal, interest, totalInstallment: lastInstallment, balance: 0 });
+    } else {
+      balance -= principal;
+      if (Math.abs(balance) < 0.01) balance = 0;
+      totalInterest += interest;
+      schedule.push({ month, principal, interest, totalInstallment: monthlyInstallment, balance: Math.max(0, balance) });
+    }
+  }
+  return { monthlyInstallment, totalInterest, totalPayment: pokok + totalInterest, schedule };
+}
+
+function calculateTiered({ pokok, tenor, tiers }) {
+  if (!tiers || tiers.length === 0) throw new Error("Tier bunga tidak boleh kosong");
+  const monthlyPrincipal = pokok / tenor;
+  let balance = pokok;
+  let totalInterest = 0;
+  const schedule = [];
+  for (let month = 1; month <= tenor; month++) {
+    const tier = tiers.find((t) => month >= t.from && month <= t.to);
+    if (!tier) throw new Error(`Tidak ada tier untuk bulan ${month}`);
+    const tierRate = parseFloat(tier.rate);
+    if (isNaN(tierRate) || tierRate < 0) throw new Error(`Rate tier bulan ${month} tidak valid`);
+    const monthlyInterest = balance * (tierRate / 100 / 12);
+    const totalInstallment = monthlyPrincipal + monthlyInterest;
+    totalInterest += monthlyInterest;
+    balance -= monthlyPrincipal;
+    if (Math.abs(balance) < 0.01) balance = 0;
+    schedule.push({ month, principal: monthlyPrincipal, interest: monthlyInterest, totalInstallment, balance: Math.max(0, balance), tierRate });
+  }
+  return { schedule, totalInterest, totalPayment: pokok + totalInterest, monthlyPrincipal };
+}
+
+function generateFlatSchedule({ pokok, tenor, rate }) {
+  const { monthlyPrincipal, monthlyInterest, monthlyInstallment } = calculateFlat({ pokok, tenor, rate });
+  let balance = pokok;
+  const schedule = [];
+  for (let month = 1; month <= tenor; month++) {
+    balance -= monthlyPrincipal;
+    if (Math.abs(balance) < 0.01) balance = 0;
+    schedule.push({ month, principal: monthlyPrincipal, interest: monthlyInterest, totalInstallment: monthlyInstallment, balance: Math.max(0, balance) });
+  }
+  return schedule;
+}
+
+function calculateTieredAnnuity({ pokok, tenor, tiers }) {
+  // Anuitas berjenjang: each tier has its own fixed cicilan computed at the start of the tier
+  // using remaining balance as new P, and remaining months as new n
+  if (!tiers || tiers.length === 0) throw new Error("Tier bunga tidak boleh kosong");
+  let balance = pokok;
+  let totalInterest = 0;
+  const schedule = [];
+
+  // Sort tiers by from
+  const sorted = [...tiers].sort((a, b) => a.from - b.from);
+
+  for (const tier of sorted) {
+    const tierRate = parseFloat(tier.rate);
+    if (isNaN(tierRate) || tierRate < 0) throw new Error(`Rate tier tidak valid`);
+    const i = tierRate / 100 / 12;
+    const tierMonths = tier.to - tier.from + 1;
+
+    let cicilan;
+    if (i === 0) {
+      cicilan = balance / (tenor - tier.from + 1);
+    } else {
+      const remainingMonths = tenor - tier.from + 1;
+      cicilan = balance * (i * Math.pow(1 + i, remainingMonths)) / (Math.pow(1 + i, remainingMonths) - 1);
+    }
+
+    for (let m = tier.from; m <= tier.to; m++) {
+      const interest = balance * i;
+      let principal = cicilan - interest;
+      if (m === tenor) { principal = balance; }
+      balance -= principal;
+      if (Math.abs(balance) < 0.01) balance = 0;
+      totalInterest += interest;
+      schedule.push({
+        month: m, principal, interest,
+        totalInstallment: principal + interest,
+        balance: Math.max(0, balance), tierRate,
+      });
+    }
+  }
+
+  return { schedule, totalInterest, totalPayment: pokok + totalInterest };
+}
+
+function generateSchedule({ pokok, tenor, rate, interestType, tiers }) {
+  if (interestType === 'tiered-biasa')   return calculateTiered({ pokok, tenor, tiers }).schedule;
+  if (interestType === 'tiered-anuitas') return calculateTieredAnnuity({ pokok, tenor, tiers }).schedule;
+  if (interestType === 'flat-anuitas')   return calculateAnnuity({ pokok, tenor, rate }).schedule;
+  return generateFlatSchedule({ pokok, tenor, rate }); // flat-biasa default
+}
+
+function calculate(rawInput) {
+  const input = parseInput(rawInput);
+  const { pokok, tenor, rate, interestType, tiers } = input;
+  if (interestType === 'tiered-biasa') {
+    const result = calculateTiered({ pokok, tenor, tiers });
+    return { ...input, ...result, monthlyInstallment: result.schedule[0].totalInstallment };
+  }
+  if (interestType === 'tiered-anuitas') {
+    const result = calculateTieredAnnuity({ pokok, tenor, tiers });
+    return { ...input, ...result, monthlyInstallment: result.schedule[0].totalInstallment };
+  }
+  if (interestType === 'flat-anuitas') {
+    const result = calculateAnnuity({ pokok, tenor, rate });
+    return { ...input, ...result };
+  }
+  // flat-biasa (default)
+  const flat = calculateFlat({ pokok, tenor, rate });
+  const schedule = generateFlatSchedule({ pokok, tenor, rate });
+  return { ...input, ...flat, schedule };
+}
+// ===== END CALCULATOR CORE =====
+</script>
+
+<script>
+  // ===== STATE =====
+  let lastResult = null;
+  let chartInstance = null;
+  let tierCount = 0;
+
+  // ===== TEMPLATES =====
+  const TEMPLATES = {
+    motor:      { harga: 18000000,  dp: 3000000,  tenor: 24,  rate: 10, type: 'flat-biasa' },
+    elektronik: { harga: 8000000,   dp: 1000000,  tenor: 12,  rate: 0,  type: 'flat-biasa' },
+    mobil:      { harga: 200000000, dp: 40000000, tenor: 48,  rate: 8,  type: 'flat-anuitas' },
+    kpr:        { harga: 500000000, dp: 100000000,tenor: 240, rate: 0,  type: 'tiered-anuitas',
+      tiers: [{from:1,to:24,rate:6},{from:25,to:60,rate:8},{from:61,to:240,rate:10}] },
+  };
+
+  function loadTemplate(name) {
+    const t = TEMPLATES[name];
+    if (!t) return;
+    document.getElementById('harga').value = formatNum(t.harga);
+    document.getElementById('dp').value = formatNum(t.dp);
+    updateDpPct();
+
+    // Tenor
+    const sel = document.getElementById('tenor');
+    const opts = [...sel.options].map(o => o.value);
+    if (opts.includes(String(t.tenor))) {
+      sel.value = String(t.tenor);
+      document.getElementById('tenor-custom').classList.add('hidden');
+    } else {
+      sel.value = 'custom';
+      document.getElementById('tenor-custom').classList.remove('hidden');
+      document.getElementById('tenor-custom').value = t.tenor;
+    }
+
+    setInterestFromLegacy(t.type);
+
+    if (t.type === 'flat-biasa' || t.type === 'flat-anuitas') {
+      document.getElementById('rate').value = t.rate;
+    }
+    if ((t.type === 'tiered-biasa' || t.type === 'tiered-anuitas') && t.tiers) {
+      document.getElementById('tier-list').innerHTML = '';
+      tierCount = 0;
+      t.tiers.forEach(ti => addTier(ti));
+    }
+    onCalculate();
+  }
+
+  // ===== FORMATTING =====
+  function formatNum(n) {
+    return Math.round(n).toLocaleString('id-ID');
+  }
+  function parseCurrency(str) {
+    return parseFloat(String(str).replace(/\./g,'').replace(/,/g,'.')) || 0;
+  }
+  function formatCurrency(el) {
+    const raw = el.value.replace(/[^0-9]/g,'');
+    if (raw === '') { el.value = ''; return; }
+    el.value = parseInt(raw, 10).toLocaleString('id-ID');
+    updateDpPct();
+  }
+  function updateDpPct() {
+    const h = parseCurrency(document.getElementById('harga').value);
+    const d = parseCurrency(document.getElementById('dp').value);
+    const el = document.getElementById('dp-pct');
+    const pd = document.getElementById('pokok-display');
+    if (h > 0 && d >= 0) {
+      const pct = (d / h * 100).toFixed(1);
+      el.textContent = `DP ${pct}% dari harga`;
+      const pokok = h - d;
+      if (pokok > 0) {
+        pd.classList.remove('hidden');
+        document.getElementById('pokok-val').textContent = 'Rp ' + formatNum(pokok);
+      } else {
+        pd.classList.add('hidden');
+      }
+    } else {
+      el.textContent = '';
+      pd.classList.add('hidden');
+    }
+  }
+
+  // ===== TENOR =====
+  function onTenorChange() {
+    const v = document.getElementById('tenor').value;
+    const c = document.getElementById('tenor-custom');
+    if (v === 'custom') c.classList.remove('hidden');
+    else c.classList.add('hidden');
+    updateTierTenor();
+  }
+  function getTenor() {
+    const v = document.getElementById('tenor').value;
+    if (v === 'custom') return parseInt(document.getElementById('tenor-custom').value, 10);
+    return parseInt(v, 10);
+  }
+
+  // ===== INTEREST TYPE (2-level) =====
+  const HINTS = {
+    'flat-biasa':    'Flat Biasa: bunga dihitung dari pokok awal, dibagi rata tiap bulan. Cicilan sama setiap bulan. Umum untuk kredit motor & barang.',
+    'flat-anuitas':  'Flat Anuitas/Efektif: bunga dihitung dari sisa pokok tiap bulan. Cicilan tetap, bunga turun, angsuran pokok naik. Standar KPR & kredit bank.',
+    'tiered-biasa':  'Berjenjang Biasa: bunga berbeda per periode dari pokok awal. Pokok tetap, total cicilan berubah sesuai tier.',
+    'tiered-anuitas':'Berjenjang Anuitas/Efektif: bunga berbeda per periode dihitung dari sisa pokok. Cicilan berbeda per tier, bunga terus turun dalam tier.',
+  };
+
+  function getInterestKey() {
+    const base = document.querySelector('input[name="baseType"]:checked').value;
+    const method = document.querySelector('input[name="calcMethod"]:checked').value;
+    return `${base}-${method}`;
+  }
+
+  function onBaseTypeChange() {
+    const base = document.querySelector('input[name="baseType"]:checked').value;
+    const isTiered = base === 'tiered';
+    document.getElementById('flat-section').classList.toggle('hidden', isTiered);
+    document.getElementById('tiered-section').classList.toggle('hidden', !isTiered);
+    if (isTiered && document.getElementById('tier-list').children.length === 0) {
+      addTier({ from: 1, to: 24, rate: 5 });
+      addTier({ from: 25, to: 60, rate: 8 });
+    }
+    updateTierTenor();
+    updateHint();
+  }
+
+  function onCalcMethodChange() {
+    updateHint();
+  }
+
+  // Keep old name for backward compat with loadTemplate/loadFromLocalStorage
+  function onInterestTypeChange() {
+    onBaseTypeChange();
+  }
+
+  function updateHint() {
+    const key = getInterestKey();
+    document.getElementById('hint-text').textContent = HINTS[key] || '';
+  }
+
+  function setInterestFromLegacy(interestType) {
+    // Maps old single interestType value → base + method radios
+    const map = {
+      flat:    { base: 'flat',   method: 'biasa'   },
+      annuity: { base: 'flat',   method: 'anuitas'  },
+      tiered:  { base: 'tiered', method: 'biasa'   },
+      'tiered-anuitas': { base: 'tiered', method: 'anuitas' },
+    };
+    const m = map[interestType] || map['flat'];
+    document.querySelectorAll('input[name="baseType"]').forEach(r => { r.checked = r.value === m.base; });
+    document.querySelectorAll('input[name="calcMethod"]').forEach(r => { r.checked = r.value === m.method; });
+    onBaseTypeChange();
+  }
+
+  // ===== TIERS =====
+  function addTier(preset) {
+    tierCount++;
+    const id = tierCount;
+    const tenor = getTenor() || 12;
+    const div = document.createElement('div');
+    div.className = 'tier-row';
+    div.id = `tier-${id}`;
+
+    const fr = (preset && preset.from) || 1;
+    const to = (preset && preset.to) || tenor;
+    const rt = (preset && preset.rate !== undefined) ? preset.rate : '';
+
+    div.innerHTML = `
+      <div class="flex flex-col" style="min-width:80px">
+        <label style="text-transform:none;font-size:11px;margin-bottom:4px">Dari Bln</label>
+        <input type="number" class="field-input tier-from" data-id="${id}" value="${fr}" min="1" style="padding:7px 10px;font-size:13px;" onchange="onTierChange()" />
+      </div>
+      <div class="flex flex-col" style="min-width:80px">
+        <label style="text-transform:none;font-size:11px;margin-bottom:4px">S/d Bln</label>
+        <input type="number" class="field-input tier-to" data-id="${id}" value="${to}" min="1" style="padding:7px 10px;font-size:13px;" onchange="onTierChange()" />
+      </div>
+      <div class="flex flex-col" style="min-width:90px">
+        <label style="text-transform:none;font-size:11px;margin-bottom:4px">Bunga %/thn</label>
+        <input type="number" class="field-input tier-rate" data-id="${id}" value="${rt}" min="0" step="0.1" placeholder="%" style="padding:7px 10px;font-size:13px;" />
+      </div>
+      <button onclick="removeTier(${id})" style="color:#ff8080;background:rgba(220,50,50,0.1);border:1px solid rgba(220,50,50,0.2);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:18px;margin-top:18px;line-height:1;transition:background .2s" onmouseover="this.style.background='rgba(220,50,50,0.2)'" onmouseout="this.style.background='rgba(220,50,50,0.1)'">×</button>
+    `;
+    document.getElementById('tier-list').appendChild(div);
+  }
+  function removeTier(id) {
+    const el = document.getElementById(`tier-${id}`);
+    if (el) el.remove();
+  }
+  function onTierChange() {}
+  function updateTierTenor() {
+    // Auto-adjust last tier's "to" when tenor changes
+    const tenor = getTenor();
+    if (!tenor) return;
+    const toInputs = document.querySelectorAll('.tier-to');
+    if (toInputs.length > 0) {
+      toInputs[toInputs.length - 1].value = tenor;
+    }
+  }
+  function getTiers() {
+    const tiers = [];
+    document.querySelectorAll('.tier-row').forEach(row => {
+      const from = parseInt(row.querySelector('.tier-from').value, 10);
+      const to = parseInt(row.querySelector('.tier-to').value, 10);
+      const rate = parseFloat(row.querySelector('.tier-rate').value);
+      tiers.push({ from, to, rate });
+    });
+    return tiers;
+  }
+
+  // ===== CALCULATE =====
+  function onCalculate() {
+    hideError();
+    const hargaRaw = parseCurrency(document.getElementById('harga').value);
+    const dpRaw = parseCurrency(document.getElementById('dp').value);
+    const tenor = getTenor();
+    const interestKey = getInterestKey(); // e.g. 'flat-biasa', 'flat-anuitas', 'tiered-biasa', 'tiered-anuitas'
+    const rate = parseFloat(document.getElementById('rate').value) || 0;
+    const tiers = getTiers();
+
+    try {
+      const result = calculate({
+        harga: hargaRaw,
+        dp: dpRaw,
+        tenor,
+        rate,
+        interestType: interestKey,
+        tiers,
+      });
+
+      lastResult = result;
+      saveToLocalStorage(result);
+      renderResult(result);
+      generateShareUrl(result);
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ===== RENDER =====
+  function renderResult(r) {
+    // Show panels
+    document.getElementById('result-panel').classList.remove('hidden');
+    document.getElementById('below-section').classList.remove('hidden');
+
+    // Summary
+    const monthly = getMonthly(r);
+    document.getElementById('res-monthly').textContent = 'Rp ' + formatNum(monthly);
+    document.getElementById('res-tagline').textContent =
+      `Tenor ${r.tenor} bulan · ${getTypeLabel(r)}`;
+    document.getElementById('res-pokok').textContent = 'Rp ' + formatNum(r.pokok);
+    document.getElementById('res-interest').textContent = 'Rp ' + formatNum(r.totalInterest);
+    document.getElementById('res-total').textContent = 'Rp ' + formatNum(r.totalPayment);
+    document.getElementById('res-tenor').textContent = r.tenor + ' Bulan';
+
+    // Table
+    renderScheduleTable(r.schedule);
+
+    // Chart
+    renderChart(r.schedule);
+
+    document.getElementById('table-tenor-info').textContent = r.tenor + ' Angsuran';
+  }
+
+  // ===== PAGINATED TABLE =====
+  const PAGE_SIZE = 60;
+  let _schedule = [];
+  let _currentPage = 1;
+
+  function renderScheduleTable(schedule) {
+    _schedule = schedule;
+    _currentPage = 1;
+    renderPage(_currentPage);
+  }
+
+  function renderPage(page) {
+    _currentPage = page;
+    const totalPages = Math.ceil(_schedule.length / PAGE_SIZE);
+    const start = (page - 1) * PAGE_SIZE;
+    const end = Math.min(start + PAGE_SIZE, _schedule.length);
+    const pageRows = _schedule.slice(start, end);
+
+    // Body rows
+    const tbody = document.getElementById('schedule-body');
+    tbody.innerHTML = '';
+    pageRows.forEach(row => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${row.month}</td>
+        <td>Rp ${formatNum(row.principal)}</td>
+        <td>Rp ${formatNum(row.interest)}</td>
+        <td>Rp ${formatNum(row.totalInstallment)}</td>
+        <td>Rp ${formatNum(row.balance)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Footer: show totals only on last page
+    const tfoot = document.getElementById('schedule-foot');
+    tfoot.innerHTML = '';
+    if (page === totalPages) {
+      const totalPrincipal = _schedule.reduce((s, r) => s + r.principal, 0);
+      const totalInterest  = _schedule.reduce((s, r) => s + r.interest, 0);
+      const totalPayment   = _schedule.reduce((s, r) => s + r.totalInstallment, 0);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>Total</td>
+        <td>Rp ${formatNum(totalPrincipal)}</td>
+        <td>Rp ${formatNum(totalInterest)}</td>
+        <td>Rp ${formatNum(totalPayment)}</td>
+        <td>—</td>
+      `;
+      tfoot.appendChild(tr);
+    }
+
+    // Page info badge
+    document.getElementById('page-info').textContent =
+      totalPages > 1 ? `Hal ${page}/${totalPages}` : '';
+
+    // Row info
+    document.getElementById('pagination-info').textContent =
+      `Menampilkan baris ${start + 1}–${end} dari ${_schedule.length} angsuran`;
+
+    // Show/hide pagination bar
+    const paginationEl = document.getElementById('pagination');
+    if (totalPages <= 1) {
+      paginationEl.classList.add('hidden');
+      return;
+    }
+    paginationEl.classList.remove('hidden');
+
+    // Update jump input
+    const jumpInput = document.getElementById('page-jump');
+    jumpInput.max = totalPages;
+    jumpInput.value = page;
+
+    // Render page buttons
+    renderPageButtons(page, totalPages);
+  }
+
+  function renderPageButtons(current, total) {
+    const container = document.getElementById('pagination-pages');
+    container.innerHTML = '';
+
+    const btn = (label, page, cls = '') => {
+      const b = document.createElement('button');
+      b.className = 'page-btn ' + cls;
+      b.textContent = label;
+      if (page !== null) b.onclick = () => goToPage(page);
+      if (cls === 'ellipsis') b.disabled = true;
+      if (page === current) b.classList.add('active');
+      return b;
+    };
+
+    // Prev arrow
+    const prev = btn('‹', current - 1);
+    if (current === 1) prev.disabled = true;
+    container.appendChild(prev);
+
+    // Page number logic: always show first, last, current ±1, with ellipsis
+    const pages = new Set();
+    pages.add(1);
+    pages.add(total);
+    for (let p = Math.max(2, current - 1); p <= Math.min(total - 1, current + 1); p++) pages.add(p);
+    const sorted = [...pages].sort((a, b) => a - b);
+
+    let prev_p = 0;
+    sorted.forEach(p => {
+      if (p - prev_p > 1) container.appendChild(btn('…', null, 'ellipsis'));
+      container.appendChild(btn(p, p));
+      prev_p = p;
+    });
+
+    // Next arrow
+    const next = btn('›', current + 1);
+    if (current === total) next.disabled = true;
+    container.appendChild(next);
+  }
+
+  function goToPage(page) {
+    const totalPages = Math.ceil(_schedule.length / PAGE_SIZE);
+    page = Math.max(1, Math.min(totalPages, parseInt(page, 10)));
+    if (isNaN(page)) return;
+    renderPage(page);
+    // Scroll table into view smoothly
+    document.getElementById('schedule-table').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function jumpToPage(val) {
+    goToPage(val);
+  }
+
+  function renderChart(schedule) {
+    const ctx = document.getElementById('paymentChart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+
+    const labels = schedule.map(r => `Bln ${r.month}`);
+    const principals = schedule.map(r => Math.round(r.principal));
+    const interests = schedule.map(r => Math.round(r.interest));
+    const balances = schedule.map(r => Math.round(r.balance));
+
+    chartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Pokok',
+            data: principals,
+            backgroundColor: 'rgba(0,200,150,0.7)',
+            borderRadius: 4,
+            stack: 'stack',
+          },
+          {
+            label: 'Bunga',
+            data: interests,
+            backgroundColor: 'rgba(245,158,11,0.7)',
+            borderRadius: 4,
+            stack: 'stack',
+          },
+          {
+            label: 'Sisa Pokok',
+            data: balances,
+            type: 'line',
+            borderColor: 'rgba(100,160,255,0.8)',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            pointRadius: schedule.length > 24 ? 0 : 3,
+            tension: 0.3,
+            yAxisID: 'y1',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: { labels: { color: '#7fa8cc', font: { family: 'Plus Jakarta Sans', size: 12 } } },
+          tooltip: {
+            callbacks: {
+              label: ctx => ctx.dataset.label + ': Rp ' + formatNum(ctx.raw),
+            },
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: '#7fa8cc', font: { size: 10 }, maxTicksLimit: 12 },
+            grid: { color: 'rgba(100,160,220,0.06)' },
+          },
+          y: {
+            ticks: { color: '#7fa8cc', callback: v => 'Rp ' + formatNum(v), font: { size: 10 } },
+            grid: { color: 'rgba(100,160,220,0.06)' },
+            stacked: true,
+          },
+          y1: {
+            position: 'right',
+            ticks: { color: 'rgba(100,160,255,0.7)', callback: v => 'Rp ' + formatNum(v), font: { size: 10 } },
+            grid: { display: false },
+          },
+        },
+      },
+    });
+  }
+
+  // ===== SHARE ACTIONS =====
+
+  // Central label helper — used by PDF, Excel, WA, clipboard
+  function getTypeLabel(r) {
+    const labels = {
+      'flat-biasa':    `Flat Biasa ${r.rate}%/tahun`,
+      'flat-anuitas':  `Flat Anuitas (Efektif) ${r.rate}%/tahun`,
+      'tiered-biasa':  'Berjenjang Biasa',
+      'tiered-anuitas':'Berjenjang Anuitas (Efektif)',
+    };
+    return labels[r.interestType] || r.interestType;
+  }
+
+  function getMonthly(r) {
+    const isTiered = r.interestType === 'tiered-biasa' || r.interestType === 'tiered-anuitas';
+    return isTiered ? r.schedule[0].totalInstallment : r.monthlyInstallment;
+  }
+
+  function buildShareText(r) {
+    const monthly = getMonthly(r);
+    let text = `🏦 *SIMULASI KREDIT*\n`;
+    text += `━━━━━━━━━━━━━━\n`;
+    text += `💰 Harga      : Rp ${formatNum(r.harga)}\n`;
+    text += `📥 DP         : Rp ${formatNum(r.dp)}\n`;
+    text += `🏷️ Pokok      : Rp ${formatNum(r.pokok)}\n`;
+    text += `📅 Tenor      : ${r.tenor} Bulan\n`;
+    text += `📊 Bunga      : ${getTypeLabel(r)}\n`;
+    text += `━━━━━━━━━━━━━━\n`;
+    text += `✅ *Cicilan    : Rp ${formatNum(monthly)}/bln*\n`;
+    text += `💵 Total Bayar : Rp ${formatNum(r.totalPayment)}\n`;
+    text += `📈 Total Bunga : Rp ${formatNum(r.totalInterest)}\n`;
+    text += `━━━━━━━━━━━━━━\n`;
+    text += `_Simulasi ini hanya perkiraan._`;
+    return text;
+  }
+
+  // Bug fix #4: use api.whatsapp.com/send?text= so it opens directly to new chat
+  function shareWA() {
+    if (!lastResult) return;
+    const text = buildShareText(lastResult);
+    const url = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
+    window.open(url, '_blank');
+  }
+
+  // Bug fix #3: robust clipboard copy with textarea fallback for non-HTTPS / file:// contexts
+  function copyToClipboard() {
+    if (!lastResult) return;
+    const text = buildShareText(lastResult);
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text)
+        .then(() => showToast('✓ Teks tersalin!'))
+        .catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('✓ Teks tersalin!');
+    } catch(e) {
+      showToast('❌ Gagal menyalin, coba manual');
+    }
+    document.body.removeChild(ta);
+  }
+
+  // Bug fix #5 & #6: store full URL in data attribute, fix tiered key check, don't truncate in display
+  let _shareUrl = '';
+
+  function generateShareUrl(r) {
+    const params = new URLSearchParams({
+      h: r.harga,
+      d: r.dp,
+      t: r.tenor,
+      r: r.rate,
+      it: r.interestType,
+    });
+    // Bug fix #5: was checking 'tiered' (old key); now correctly checks both tiered keys
+    if ((r.interestType === 'tiered-biasa' || r.interestType === 'tiered-anuitas') && r.tiers && r.tiers.length) {
+      params.set('tiers', JSON.stringify(r.tiers));
+    }
+    _shareUrl = window.location.origin + window.location.pathname + '?' + params.toString();
+
+    // Bug fix #6: show truncated display text but copy full URL from _shareUrl variable
+    const el = document.getElementById('share-url');
+    const display = _shareUrl.length > 60 ? _shareUrl.slice(0, 57) + '...' : _shareUrl;
+    el.textContent = display;
+    el.title = _shareUrl; // full URL on hover
+    return _shareUrl;
+  }
+
+  // Bug fix #6: copy from _shareUrl variable, not from the (potentially truncated) DOM text
+  function copyShareUrl() {
+    if (!_shareUrl) return;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(_shareUrl)
+        .then(() => showToast('🔗 Link tersalin!'))
+        .catch(() => fallbackCopyUrl());
+    } else {
+      fallbackCopyUrl();
+    }
+  }
+
+  function fallbackCopyUrl() {
+    const ta = document.createElement('textarea');
+    ta.value = _shareUrl;
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('🔗 Link tersalin!');
+    } catch(e) {
+      showToast('❌ Gagal menyalin');
+    }
+    document.body.removeChild(ta);
+  }
+
+  // ===== PDF EXPORT =====
+  function exportPDF() {
+    if (!lastResult) return;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const r = lastResult;
+    const monthly = getMonthly(r);
+    // Bug fix #1 + Enhancement #1: use central getTypeLabel for correct label
+    const jenisLabel = getTypeLabel(r);
+    const isTiered = r.interestType === 'tiered-biasa' || r.interestType === 'tiered-anuitas';
+
+    // Header
+    doc.setFillColor(0, 200, 150);
+    doc.rect(0, 0, 210, 32, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Simulasi Kredit', 14, 15);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Dibuat: ${new Date().toLocaleDateString('id-ID', {dateStyle:'long'})}`, 14, 23);
+
+    // Summary box
+    doc.setFillColor(245, 250, 248);
+    doc.roundedRect(14, 38, 182, 42, 3, 3, 'F');
+    doc.setTextColor(0, 160, 120);
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.text('CICILAN PER BULAN', 105, 48, { align: 'center' });
+    doc.setFontSize(26);
+    doc.text(`Rp ${formatNum(monthly)}`, 105, 62, { align: 'center' });
+
+    // Details table — Enhancement #1: full jenis bunga + rate info
+    doc.setTextColor(50, 50, 50);
+    const details = [
+      ['Harga', `Rp ${formatNum(r.harga)}`],
+      ['Uang Muka (DP)', `Rp ${formatNum(r.dp)}`],
+      ['Pokok Pinjaman', `Rp ${formatNum(r.pokok)}`],
+      ['Tenor', `${r.tenor} Bulan`],
+      ['Jenis Bunga', jenisLabel],
+    ];
+
+    // If tiered, add each tier's rate info
+    if (isTiered && r.tiers && r.tiers.length) {
+      r.tiers.forEach((tier, idx) => {
+        details.push([`  Periode ${idx + 1} (Bln ${tier.from}–${tier.to})`, `${tier.rate}% / tahun`]);
+      });
+    }
+
+    details.push(
+      ['Total Bunga', `Rp ${formatNum(r.totalInterest)}`],
+      ['Total Pembayaran', `Rp ${formatNum(r.totalPayment)}`],
+    );
+
+    doc.autoTable({
+      startY: 86,
+      head: [['Keterangan', 'Nilai']],
+      body: details,
+      theme: 'grid',
+      headStyles: { fillColor: [0, 200, 150], textColor: 255, fontStyle: 'bold', fontSize: 10 },
+      bodyStyles: { fontSize: 10 },
+      columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+      margin: { left: 14, right: 14 },
+    });
+
+    // Schedule table
+    const scheduleY = doc.lastAutoTable.finalY + 10;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(30, 58, 95);
+    doc.text('Tabel Angsuran', 14, scheduleY);
+
+    const tableData = r.schedule.map(row => [
+      row.month,
+      `Rp ${formatNum(row.principal)}`,
+      `Rp ${formatNum(row.interest)}`,
+      `Rp ${formatNum(row.totalInstallment)}`,
+      `Rp ${formatNum(row.balance)}`,
+    ]);
+
+    // Add totals row to PDF table
+    const totP = r.schedule.reduce((s, x) => s + x.principal, 0);
+    const totI = r.schedule.reduce((s, x) => s + x.interest, 0);
+    const totA = r.schedule.reduce((s, x) => s + x.totalInstallment, 0);
+    tableData.push(['TOTAL', `Rp ${formatNum(totP)}`, `Rp ${formatNum(totI)}`, `Rp ${formatNum(totA)}`, '—']);
+
+    doc.autoTable({
+      startY: scheduleY + 6,
+      head: [['Bulan', 'Pokok', 'Bunga', 'Angsuran', 'Sisa']],
+      body: tableData,
+      theme: 'striped',
+      headStyles: { fillColor: [15, 30, 54], textColor: 255, fontStyle: 'bold', fontSize: 9 },
+      bodyStyles: { fontSize: 8.5 },
+      columnStyles: {
+        0: { halign: 'center' },
+        1: { halign: 'right' },
+        2: { halign: 'right' },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+      },
+      margin: { left: 14, right: 14 },
+      alternateRowStyles: { fillColor: [245, 250, 248] },
+      // Highlight last (total) row
+      didParseCell: function(data) {
+        if (data.row.index === tableData.length - 1) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor = [220, 245, 238];
+        }
+      },
+    });
+
+    // Footer on every page
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.setTextColor(150);
+      doc.text(`Halaman ${i} dari ${pageCount}   |   Simulasi ini hanya perkiraan. Angka final tergantung kebijakan lembaga pembiayaan.`, 105, 290, { align: 'center' });
+    }
+
+    doc.save(`simulasi_kredit_${Date.now()}.pdf`);
+    showToast('📄 PDF berhasil diunduh!');
+  }
+
+  // ===== EXCEL EXPORT =====
+  function exportExcel() {
+    if (!lastResult) return;
+    const r = lastResult;
+    const monthly = getMonthly(r);
+    const jenisLabel = getTypeLabel(r); // Bug fix #2: use central label (was stale)
+    const isTiered = r.interestType === 'tiered-biasa' || r.interestType === 'tiered-anuitas';
+
+    // Enhancement #2: Rupiah number format for Excel
+    const rupiahFmt = '"Rp "#,##0';
+
+    const wb = XLSX.utils.book_new();
+
+    // ── Summary sheet ──────────────────────────────────
+    const summaryRows = [
+      ['SIMULASI KREDIT', ''],
+      ['Tanggal', new Date().toLocaleDateString('id-ID')],
+      ['', ''],
+      ['Harga', r.harga],
+      ['Uang Muka (DP)', r.dp],
+      ['Pokok Pinjaman', r.pokok],
+      ['Tenor (Bulan)', r.tenor],
+      ['Jenis Bunga', jenisLabel],
+    ];
+
+    if (isTiered && r.tiers && r.tiers.length) {
+      r.tiers.forEach((tier, idx) => {
+        summaryRows.push([`  Periode ${idx + 1} (Bln ${tier.from}–${tier.to})`, `${tier.rate}% / tahun`]);
+      });
+    }
+
+    summaryRows.push(
+      ['', ''],
+      ['CICILAN PER BULAN', monthly],
+      ['Total Bunga', r.totalInterest],
+      ['Total Pembayaran', r.totalPayment],
+    );
+
+    const summaryWs = XLSX.utils.aoa_to_sheet(summaryRows);
+    summaryWs['!cols'] = [{ wch: 30 }, { wch: 22 }];
+
+    // Apply Rupiah format to numeric cells in summary
+    const rupiahRows = ['Harga','Uang Muka (DP)','Pokok Pinjaman','CICILAN PER BULAN','Total Bunga','Total Pembayaran'];
+    summaryRows.forEach((row, i) => {
+      if (rupiahRows.includes(row[0]) && typeof row[1] === 'number') {
+        const cellRef = XLSX.utils.encode_cell({ r: i, c: 1 });
+        if (summaryWs[cellRef]) summaryWs[cellRef].z = rupiahFmt;
+      }
+    });
+
+    XLSX.utils.book_append_sheet(wb, summaryWs, 'Ringkasan');
+
+    // ── Schedule sheet ──────────────────────────────────
+    const headers = ['Bulan', 'Pokok (Rp)', 'Bunga (Rp)', 'Angsuran (Rp)', 'Sisa (Rp)'];
+    // Add tierRate column for tiered modes
+    if (isTiered) headers.push('Rate Tier (%)');
+
+    const dataRows = r.schedule.map(row => {
+      const cols = [row.month, row.principal, row.interest, row.totalInstallment, row.balance];
+      if (isTiered) cols.push(row.tierRate !== undefined ? row.tierRate : '');
+      return cols;
+    });
+
+    const totP = r.schedule.reduce((s, x) => s + x.principal, 0);
+    const totI = r.schedule.reduce((s, x) => s + x.interest, 0);
+    const totA = r.schedule.reduce((s, x) => s + x.totalInstallment, 0);
+    const totalRow = ['TOTAL', totP, totI, totA, '—'];
+    if (isTiered) totalRow.push('');
+
+    const scheduleData = [headers, ...dataRows, totalRow];
+    const scheduleWs = XLSX.utils.aoa_to_sheet(scheduleData);
+
+    // Enhancement #2: Apply Rupiah number format to columns B, C, D, E (indices 1–4)
+    const numCols = [1, 2, 3, 4]; // pokok, bunga, angsuran, sisa
+    for (let rowIdx = 1; rowIdx < scheduleData.length - 1; rowIdx++) { // skip header and total row
+      numCols.forEach(colIdx => {
+        const cellRef = XLSX.utils.encode_cell({ r: rowIdx, c: colIdx });
+        if (scheduleWs[cellRef] && typeof scheduleWs[cellRef].v === 'number') {
+          scheduleWs[cellRef].z = rupiahFmt;
+        }
+      });
+    }
+    // Apply format to total row numeric cells too
+    [1, 2, 3].forEach(colIdx => {
+      const cellRef = XLSX.utils.encode_cell({ r: scheduleData.length - 1, c: colIdx });
+      if (scheduleWs[cellRef] && typeof scheduleWs[cellRef].v === 'number') {
+        scheduleWs[cellRef].z = rupiahFmt;
+      }
+    });
+
+    const colWidths = [{ wch: 8 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 20 }];
+    if (isTiered) colWidths.push({ wch: 14 });
+    scheduleWs['!cols'] = colWidths;
+
+    XLSX.utils.book_append_sheet(wb, scheduleWs, 'Tabel Angsuran');
+
+    XLSX.writeFile(wb, `simulasi_kredit_${Date.now()}.xlsx`);
+    showToast('📊 Excel berhasil diunduh!');
+  }
+
+  // ===== LOCAL STORAGE =====
+  function saveToLocalStorage(r) {
+    try {
+      localStorage.setItem('lastCalc', JSON.stringify({
+        harga: r.harga, dp: r.dp, tenor: r.tenor, rate: r.rate,
+        interestType: r.interestType, tiers: r.tiers || [],
+      }));
+    } catch(_) {}
+  }
+  function loadFromLocalStorage() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('lastCalc'));
+      if (!saved) return;
+      document.getElementById('harga').value = formatNum(saved.harga);
+      document.getElementById('dp').value = formatNum(saved.dp);
+      updateDpPct();
+
+      const sel = document.getElementById('tenor');
+      const opts = [...sel.options].map(o => o.value);
+      if (opts.includes(String(saved.tenor))) {
+        sel.value = String(saved.tenor);
+      } else {
+        sel.value = 'custom';
+        document.getElementById('tenor-custom').classList.remove('hidden');
+        document.getElementById('tenor-custom').value = saved.tenor;
+      }
+
+      setInterestFromLegacy(saved.interestType);
+      document.getElementById('rate').value = saved.rate;
+
+      if ((saved.interestType === 'tiered-biasa' || saved.interestType === 'tiered-anuitas') && saved.tiers && saved.tiers.length > 0) {
+        document.getElementById('tier-list').innerHTML = '';
+        tierCount = 0;
+        saved.tiers.forEach(t => addTier(t));
+      }
+    } catch(_) {}
+  }
+
+  // ===== URL PARAMS =====
+  function loadFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('h')) return false;
+
+    document.getElementById('harga').value = formatNum(parseFloat(params.get('h')));
+    document.getElementById('dp').value = formatNum(parseFloat(params.get('d') || 0));
+    updateDpPct();
+
+    const tenor = parseInt(params.get('t'), 10);
+    const sel = document.getElementById('tenor');
+    const opts = [...sel.options].map(o => o.value);
+    if (opts.includes(String(tenor))) {
+      sel.value = String(tenor);
+    } else {
+      sel.value = 'custom';
+      document.getElementById('tenor-custom').classList.remove('hidden');
+      document.getElementById('tenor-custom').value = tenor;
+    }
+
+    const it = params.get('it') || 'flat-biasa';
+    setInterestFromLegacy(it);
+    document.getElementById('rate').value = params.get('r') || 0;
+
+    const isTiered = it === 'tiered-biasa' || it === 'tiered-anuitas';
+    if (isTiered && params.has('tiers')) {
+      try {
+        const tiers = JSON.parse(params.get('tiers'));
+        document.getElementById('tier-list').innerHTML = '';
+        tierCount = 0;
+        tiers.forEach(t => addTier(t));
+      } catch(_) {}
+    }
+    return true;
+  }
+
+  // ===== HELPERS =====
+  function showError(msg) {
+    const el = document.getElementById('error-box');
+    el.textContent = '⚠️ ' + msg;
+    el.classList.remove('hidden');
+  }
+  function hideError() {
+    document.getElementById('error-box').classList.add('hidden');
+  }
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // ===== INIT =====
+  document.addEventListener('DOMContentLoaded', () => {
+    const loadedFromUrl = loadFromUrl();
+    if (!loadedFromUrl) loadFromLocalStorage();
+    if (document.getElementById('harga').value) onCalculate();
+  });
+</script>
+</body>
+</html>
